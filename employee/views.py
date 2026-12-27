@@ -1,47 +1,95 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from .models import Employee
+from .serializers import EmployeeSerializer
 
 
+# GET - Retrieve all employees
 @api_view(['GET'])
 def get_employees(request):
 
-    employees = [
-        {
-            "id": 1,
-            "name": "Rahul",
-            "role": "Java Developer"
-        },
-        {
-            "id": 2,
-            "name": "Arun",
-            "role": "Python Developer"
-        }
-    ]
+    employees = Employee.objects.all()
 
-    return Response(employees)
+    serializer = EmployeeSerializer(employees, many=True)
 
+    return Response(serializer.data)
+
+
+# POST - Create employee
 @api_view(['POST'])
 def create_employee(request):
 
-    employee = request.data
+    serializer = EmployeeSerializer(data=request.data)
 
-    return Response({
-        "message": "Employee created successfully",
-        "employee": employee
-    }, status=201)
+    if serializer.is_valid():
 
-@api_view(['PUT', 'DELETE'])
+        serializer.save()
+
+        return Response({
+            "message": "Employee created successfully",
+            "data": serializer.data
+        }, status=201)
+
+    return Response(serializer.errors, status=400)
+
+
+# PUT - Update employee
+# DELETE - Delete employee
+# PATCH - partial Update employee
+@api_view(['PUT', 'PATCH', 'DELETE'])
 def update_employee(request, employee_id):
 
-    if request.method == 'PUT':
-        return Response({
-            "message": "Employee updated successfully",
-            "employee_id": employee_id,
-            "updated_data": request.data
-        })
+    try:
+        employee = Employee.objects.get(id=employee_id)
 
-    elif request.method == 'DELETE':
+    except Employee.DoesNotExist:
         return Response({
-            "message": "Employee deleted successfully",
-            "employee_id": employee_id
-        })
+            "message": "Employee not found"
+        }, status=404)
+
+    # PUT operation
+    if request.method == 'PUT':
+
+        serializer = EmployeeSerializer(
+            employee,
+            data=request.data
+        )
+
+        if serializer.is_valid():
+
+            serializer.save()
+
+            return Response({
+                "message": "Employee updated successfully",
+                "data": serializer.data
+            })
+
+        return Response(serializer.errors, status=400)
+
+    # DELETE operation
+    elif request.method == 'DELETE':
+
+        employee.delete()
+
+        return Response({
+            "message": "Employee deleted successfully"
+        }, status=200)
+    #PATCH operation
+    elif request.method == 'PATCH':
+
+        serializer = EmployeeSerializer(
+            employee,
+            data=request.data,
+            partial=True
+        )
+
+        if serializer.is_valid():
+
+            serializer.save()
+
+            return Response({
+                "message": "Employee partially updated successfully",
+                "data": serializer.data
+            })
+
+    return Response(serializer.errors, status=400)
